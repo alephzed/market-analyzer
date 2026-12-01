@@ -1,10 +1,29 @@
 <div style="text-align: center;">
-  <mat-toolbar color="warm">
+  <mat-toolbar color="warm" class="app-toolbar">
     <span>Market Analyzer</span>
     <span class="example-fill-remaining-space"></span>
       <button mat-button [routerLink]="['/dashboard' ]" routerLinkActive="activebutton">Dashboard</button>
       <button mat-button [routerLink]="['/historical-data']" routerLinkActive="activebutton">Valuations</button>
       <button mat-button [routerLink]="['/earnings']" routerLinkActive="activebutton">Earnings</button>
+      @if (models$ | async; as models) {
+        @if (models.length > 1) {
+          <mat-form-field class="model-picker" appearance="outline" subscriptSizing="dynamic">
+            <span matTextPrefix class="model-picker-prefix">Model:&nbsp;</span>
+            <mat-select id="model-picker" aria-label="Valuation model" panelClass="model-picker-panel"
+                        panelWidth="18rem"
+                        [value]="selectedName(models)"
+                        (selectionChange)="selectModel($event.value, models)">
+              <mat-select-trigger>{{ labelOf(selectedName(models), models) }}</mat-select-trigger>
+              @for (model of models; track model.name) {
+                <mat-option [value]="model.name">
+                  <span class="model-option-label">{{ model.label }}@if (model.default) {<span class="model-option-default"> · default</span>}</span>
+                  <span class="model-option-description">{{ model.description }}</span>
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      }
   </mat-toolbar>
   <router-outlet></router-outlet>
 </div>

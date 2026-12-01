@@ -1,8 +1,11 @@
-import { Component, OnChanges, OnInit, ViewChild } from '@angular/core';
+import { Component, OnChanges, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 
 import { EarningsChartComponent } from '../earnings-chart/earnings-chart.component'; // Adjust the path as needed
-import { Observable } from 'rxjs';
+import { Observable, Subscription, switchMap } from 'rxjs';
+import { ModelService } from 'src/app/services/model.service';
+import { DecimalPipe } from '@angular/common';
+import { monthOf } from 'src/app/models/earningsdata';
 import { QuoteState } from 'src/app/store/reducers/quote.reducer';
 import { Store } from '@ngrx/store';
 import { AppState } from 'src/app/store/reducers';
@@ -17,11 +20,11 @@ import { MatSortModule, MatSort } from '@angular/material/sort';
 @Component({
   selector: 'app-historical-earnings',
   standalone: true,
-  imports: [MatTabsModule, MatTableModule, MatSortModule, MatPaginatorModule, EarningsChartComponent],
+  imports: [MatTabsModule, MatTableModule, MatSortModule, MatPaginatorModule, EarningsChartComponent, DecimalPipe],
   templateUrl: './historical-earnings.component.html',
   styleUrl: './historical-earnings.component.scss'
 })
-export class HistoricalEarningsComponent implements OnInit, OnChanges {
+export class HistoricalEarningsComponent implements OnInit, OnChanges, OnDestroy {
   public displayedColumns: string[] = ['event_time', 'calculated_earnings', 'future_earnings', 'blended_earnings', 'max_earnings'];
 
   quoteItem$!: Observable<QuoteState>;
@@ -52,14 +55,29 @@ export class HistoricalEarningsComponent implements OnInit, OnChanges {
     this.dataSource.sort = this.sort;
   } 
 
-  constructor(private earningsService: HistoricalEarningsService, private store: Store<AppState>, private earningsObserverService: EarningsObserverService) { }
+  private dataSubscription?: Subscription;
+
+  constructor(private earningsService: HistoricalEarningsService, private store: Store<AppState>,
+              private earningsObserverService: EarningsObserverService, private modelService: ModelService) { }
+
+  ngOnDestroy(): void {
+    this.dataSubscription?.unsubscribe();
+  }
+
+  /** "2026-10-01 00:00:00-06:00" -> "2026/10/01", matching the Valuations table. */
+  monthOf(eventTime: string): string {
+    return monthOf(eventTime);
+  }
 
   ngOnInit(): void {
     this.quoteItem$ = this.store.select((store) => store.quote);
     this.quoteItem$.subscribe((s) => {
       this.val = s.quote.name;
     });
-    this.earningsService.getData(this.val).subscribe( res => {
+    // Reload whenever a different model is picked.
+    this.dataSubscription = this.modelService.selected$.pipe(
+      switchMap((model) => this.earningsService.getData(this.val, model))
+    ).subscribe( res => {
       this.historicalEarnings = res;
       this.dataSource.data = this.historicalEarnings;
       this.earningsObserverService.setEarningsData(this.historicalEarnings);

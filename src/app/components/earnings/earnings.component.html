@@ -11,6 +11,8 @@
       <mat-divider></mat-divider><mat-divider></mat-divider>
       <div class="field-descriptor">Valuation Pct</div> <div class="field-value" [ngStyle]="{'color':getValuationColor()}">{{ getValuationPercent() | number:'1.0-2'}}%</div>
       <mat-divider></mat-divider><mat-divider></mat-divider>
+      <div class="field-descriptor">Current Price PE</div> <div class="field-value">{{ getDerivedPE() }}</div>
+      <mat-divider></mat-divider><mat-divider></mat-divider>
       <div class="field-descriptor">Calculated PE</div> <div class="field-value">{{ getCalculatedPE() }}</div>
     </mat-card-content>
   </mat-card>

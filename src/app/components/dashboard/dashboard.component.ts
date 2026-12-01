@@ -4,14 +4,23 @@ import { StockValuationComponent } from "../stock-valuation/stock-valuation.comp
 import { CoefficientsComponent } from "../coefficients/coefficients.component";
 import { EarningsComponent } from "../earnings/earnings.component";
 import { StockAnalyzerService } from 'src/app/services/stock-analyzer.service';
+import { ModelService } from 'src/app/services/model.service';
 import { QuoteService } from 'src/app/services/quote.service';
-import { interval } from "rxjs/internal/observable/interval"
-import { Subscription, startWith, switchMap } from 'rxjs';
+import { Observable, Subscription, defer, repeat, retry, switchMap, timer } from 'rxjs';
 import { QuoteData, ValuationData } from 'src/app/models/valuationdata';
 import { Store } from '@ngrx/store';
-import { Observable } from 'rxjs';
 import { AppState } from 'src/app/store/reducers';
 import { QuoteState } from 'src/app/store/reducers/quote.reducer';
+
+/** How often prices are refreshed while the market is open. */
+const OPEN_POLL_MS = 5_000;
+/**
+ * While the market is closed, polling waits for the next open, but checks
+ * at least this often in case the computer slept or its clock drifted.
+ */
+const CLOSED_POLL_MAX_MS = 30 * 60_000;
+/** Wait before trying again after a failed request. */
+const RETRY_DELAY_MS = 30_000;
 
 @Component({
     selector: 'app-dashboard',
@@ -31,7 +40,7 @@ export class DashboardComponent implements OnInit, OnDestroy{
     val!: string;
     
     constructor(private stockAnalyzerService: StockAnalyzerService, private quoteService: QuoteService,
-        private store: Store<AppState>) {
+        private store: Store<AppState>, private modelService: ModelService) {
 
     }
 
@@ -45,22 +54,39 @@ export class DashboardComponent implements OnInit, OnDestroy{
         this.quoteItem$.subscribe((s) => {
           this.val = s.quote.name;
         });
-        this.analyzerSubscription = interval(5000) 
+        // Restart polling right away under a newly picked model.
+        this.analyzerSubscription = this.modelService.selected$
             .pipe(
-                startWith(0),
-                switchMap(() => this.stockAnalyzerService.getData())
-            ).subscribe( res => { 
+                switchMap((model) => this.poll(() => this.stockAnalyzerService.getData(model)))
+            ).subscribe( res => {
                 this.valuationData = res
-                console.log(this.valuationData)
             })
-        this.quoteSubscription = interval(5000) 
-            .pipe(
-                startWith(0),
-                switchMap(() => this.quoteService.getData(this.val))
-            ).subscribe( res => { 
+        this.quoteSubscription = this.poll(() => this.quoteService.getData(this.val))
+            .subscribe( res => {
                 this.quoteData = res
-                console.log(this.quoteData)
             })
+    }
+
+    /**
+     * Calls request now, then again after pollDelay() - every few seconds
+     * while the market is open, rarely while it is closed. After a failed
+     * request it keeps going instead of stopping for good.
+     */
+    private poll<T>(request: () => Observable<T>): Observable<T> {
+        return defer(request).pipe(
+            repeat({ delay: () => timer(this.pollDelay()) }),
+            retry({ delay: () => timer(RETRY_DELAY_MS) })
+        );
+    }
+
+    /** Milliseconds until the next poll, from the market hours in the latest quote. */
+    private pollDelay(): number {
+        const status = this.quoteData?.market_status;
+        if (!status || status.is_open) {
+            return OPEN_POLL_MS;
+        }
+        const untilOpen = Date.parse(status.next_open) - Date.now();
+        return Math.min(Math.max(untilOpen, OPEN_POLL_MS), CLOSED_POLL_MAX_MS);
     }
 
 }

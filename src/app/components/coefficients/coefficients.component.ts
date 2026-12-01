@@ -23,4 +23,8 @@ export class CoefficientsComponent {
 
     @Input()
     public intercept!: number;
+
+    /** Which model the coefficients belong to; the log model's apply to logarithms. */
+    @Input()
+    public model?: string;
 }
