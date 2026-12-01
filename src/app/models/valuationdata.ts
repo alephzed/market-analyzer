@@ -31,6 +31,7 @@ export interface MarketQuote {
 
 export interface EquationCoefficients {
     name: string,
+    model: string,
     intercept: number,
     dividend: number,
     earnings: number,
@@ -49,20 +50,36 @@ export interface HistoricalQuote {
     actualdividend: number,
     actualearnings: number,
     actualprice: number,
-    valuation: number
+    valuation: number,
+    /** Valued on request for a month not saved yet. */
+    provisional?: boolean,
+    /** Shiller's reported earnings vs a year earlier (%), and that growth's change over 3 months (pts). */
+    earnings_yoy_growth?: number | null,
+    earnings_yoy_acceleration?: number | null
 }
 
 export interface ValuationData {
+    model: string,
     stock_valuation: StockValuation,
     market_data: MarketData,
     equation_coefficients: EquationCoefficients
 }
 
+/** NYSE hours as of the quote (times are ISO 8601). */
+export interface MarketStatus {
+    is_open: boolean,
+    next_open: string,
+    next_close: string,
+    last_close: string
+}
+
 export interface QuoteData {
-    market_quote: MarketQuote
+    market_quote: MarketQuote,
+    market_status?: MarketStatus
 }
 
 export interface HistoricalQuoteData {
+    model: string,
     price_fairvalue: HistoricalQuote[],
     calculated_price_fairvalue: HistoricalEarnings[]
 }

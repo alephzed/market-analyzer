@@ -1,1 +1,6 @@
-<div echarts [options]="options" [merge]="setChartParams()" class="demo-chart"></div>
+<div class="chart-controls">
+  <mat-slide-toggle id="earnings-growth-toggle" [checked]="showGrowth" (change)="setShowGrowth($event.checked)">
+    Growth &amp; acceleration
+  </mat-slide-toggle>
+</div>
+<div echarts [options]="options" class="demo-chart"></div>

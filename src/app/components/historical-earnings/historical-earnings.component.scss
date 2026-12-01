@@ -14,6 +14,11 @@
     background-color: blue($color: #000000)
 }
 
+// Keep a row's date and its "provisional" tag on one line.
+.mat-column-event_time {
+    white-space: nowrap;
+}
+
 .mat-mdc-tab-group {
     --mat-tab-header-inactive-label-text-color: rgba(0, 0, 0, 0.6);
     --mat-tab-header-inactive-hover-label-text-color: rgba(0, 0, 0, 0.6);

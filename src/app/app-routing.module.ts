@@ -8,7 +8,7 @@ import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { EarningsChartComponent } from './components/earnings-chart/earnings-chart.component';
 import { AuthGuard } from './auth.guard';
 
-const routes: Routes = [
+export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full'},
 
   // { path: '', redirectTo: 'dashboard', pathMatch: 'full', canActivate: [AuthGuard]},

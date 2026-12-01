@@ -41,8 +41,12 @@ export class EarningsComponent implements OnInit {
     return Math.abs((this.currentPrice - this.price) / this.price * 100).toFixed(2);
   }
 
-  getCalculatedPE() {
+  getDerivedPE() {
     return (this.currentPrice / this.earnings).toFixed(2);
+  }
+
+  getCalculatedPE() {
+    return (this.price / this.earnings).toFixed(2);
   }
 
 }

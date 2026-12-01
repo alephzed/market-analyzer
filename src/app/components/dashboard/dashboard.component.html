@@ -1,3 +1,5 @@
+<!-- The cards need both the valuation and the latest quote. -->
+@if (valuationData && quoteData) {
 <div class="grid-container">
     <app-stock-valuation class="card" [dividend]="valuationData.stock_valuation.dividend"
                   [currentPrice]="quoteData.market_quote.close"
@@ -11,6 +13,7 @@
                   [earnings]="valuationData.equation_coefficients.earnings"
                   [treasury]="valuationData.equation_coefficients.treasury"
                   [intercept]="valuationData.equation_coefficients.intercept"
+                  [model]="valuationData.model"
     />
     <app-earnings class="card" 
                   [title]="valuationData.stock_valuation.current_earnings.earnings_type"
@@ -36,3 +39,4 @@
                   [valuation]="valuationData.stock_valuation.blended_earnings.valuation"
     />
   </div>
+}

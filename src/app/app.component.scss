@@ -12,7 +12,52 @@ span {
   flex: 1 1 auto;
 }
 
-.activebutton 
+// Compact outlined select that sits on the toolbar's centre line.
+.model-picker {
+  margin-left: 1rem;
+  width: 10rem;
+  font-size: 14px;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+  --mat-form-field-container-text-line-height: 24px;
+}
+
+.model-picker-prefix {
+  padding-right: 0;
+  opacity: 0.7;
+}
+
+// Exempt the picker's option text from the toolbar's span spacing above.
+.model-option-label,
+.model-option-default,
+.model-option-description {
+  padding-right: 0;
+}
+
+// On narrow screens let the toolbar wrap onto a second row instead of
+// overlapping its title, links and model picker.
+@media (max-width: 720px) {
+  .app-toolbar.mat-toolbar-single-row {
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 4px;
+    padding-block: 8px;
+    white-space: normal;
+  }
+
+  .app-toolbar .example-fill-remaining-space {
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  .model-picker {
+    margin-left: 0.5rem;
+  }
+}
+
+.activebutton
 {
   background-color: rgb(51, 51, 51);
   color: white;

@@ -1,161 +1,105 @@
-import { Component, OnInit } from '@angular/core';
-import { Store } from '@ngrx/store';
-import { EChartsOption } from 'echarts';
-import { NgxEchartsDirective, provideEcharts } from 'ngx-echarts';
-import { Observable } from 'rxjs';
-import { HistoricalEarnings } from 'src/app/models/earningsdata';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { EChartsOption, SeriesOption } from 'echarts';
+import { NgxEchartsDirective, provideEchartsCore } from 'ngx-echarts';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { Subscription } from 'rxjs';
+import { HistoricalEarnings, monthOf } from 'src/app/models/earningsdata';
 import { EarningsObserverService } from 'src/app/services/earnings-observer.service';
-import { HistoricalEarningsService } from 'src/app/services/historical-earnings.service';
-import { AppState } from 'src/app/store/reducers';
-import { QuoteState } from 'src/app/store/reducers/quote.reducer';
+import { GROWTH_COLORS, accelerationBarColor, formatPercent, formatPoints, legendItems } from 'src/app/charts/growth-style';
 
 @Component({
   selector: 'app-earnings-chart',
   standalone: true,
-  imports: [NgxEchartsDirective],
+  imports: [NgxEchartsDirective, MatSlideToggleModule],
   templateUrl: './earnings-chart.component.html',
-  styleUrl: './earnings-chart.component.scss'
+  styleUrl: './earnings-chart.component.scss',
+  providers: [
+    provideEchartsCore({
+      echarts: () => import('echarts')
+    }),
+  ]
 })
-export class EarningsChartComponent implements OnInit {
+export class EarningsChartComponent implements OnInit, OnDestroy {
 
-  quoteItem$!: Observable<QuoteState>;
-  val!: string;
+  /**
+   * The chart's full options, rebuilt whenever the data or the growth toggle
+   * changes. ngx-echarts redraws (replacing, not merging) only when this
+   * input changes to a new object, which also lets the toggle remove series.
+   */
+  options: EChartsOption = {};
 
-  historicalEarnings!: HistoricalEarnings[];
+  showGrowth = false;
+
+  private earnings: HistoricalEarnings[] = [];
+  private dataSubscription?: Subscription;
 
   constructor(private earningsObserverService: EarningsObserverService) {}
 
   ngOnInit(): void {
-    this.earningsObserverService.selectedEarningsData$.subscribe( (s) => {
-      this.historicalEarnings = s;
-    })
+    this.dataSubscription = this.earningsObserverService.selectedEarningsData$.subscribe((s) => {
+      // The shared stream starts out as {} until the first data arrives.
+      if (Array.isArray(s)) {
+        this.earnings = s;
+        this.options = this.buildOptions();
+      }
+    });
   }
 
-  options: EChartsOption = {
-    title: {
-      text: 'Earnings Trends'
-    },
-    tooltip: {
-      trigger: 'axis'
-    },
-    legend: {
-      data: ['Trailing Earnings', 'Blended Earnings', 'Future Earnings', 'Max Earnings', 'Actual Earnings', 'Dividends']
-    },
-    grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      containLabel: true
-    },
-    toolbox: {
-      feature: {
-        saveAsImage: {}
-      }
-    },
-    xAxis: {
-      type: 'category',
-      boundaryGap: false,
-      data: []
-    },
-    yAxis: {
-      type: 'value'
-    },
-    series: [
-      {
-        name: 'Trailing Earnings',
-        type: 'line',
-        stack: 'Total',
-        data: []
-      },
-      {
-        name: 'Blended Earnings',
-        type: 'line',
-        stack: 'Total',
-        data: []
-      },
-      {
-        name: 'Future Earnings',
-        type: 'line',
-        stack: 'Total',
-        data: []
-      },
-      {
-        name: 'Max Earnings',
-        type: 'line',
-        stack: 'Total',
-        data: []
-      },
-      {
-        name: 'Actual Earnings',
-        type: 'line',
-        stack: 'Total',
-        data: []
-      },
-      {
-        name: 'Dividends',
-        type: 'line',
-        stack: 'Total',
-        data: []
-      }
-    ]
-  };
+  ngOnDestroy(): void {
+    this.dataSubscription?.unsubscribe();
+  }
 
-  setChartParams(): any {
-    this.options.xAxis =  {
-      type: 'category',
-      boundaryGap: false,
-      data: this.getDates()
+  setShowGrowth(show: boolean): void {
+    this.showGrowth = show;
+    this.options = this.buildOptions();
+  }
+
+  private buildOptions(): EChartsOption {
+    const earnings = this.earnings;
+    const dollars = (pick: (e: HistoricalEarnings) => number) => earnings.map((e) => round(pick(e)));
+    const series: SeriesOption[] = [
+      { name: 'Trailing Earnings', type: 'line', data: dollars((e) => e.calculated_earnings) },
+      { name: 'Blended Earnings', type: 'line', data: dollars((e) => e.blended_earnings) },
+      { name: 'Future Earnings', type: 'line', data: dollars((e) => e.future_earnings) },
+      { name: 'Max Earnings', type: 'line', data: dollars((e) => e.max_earnings) },
+      { name: 'Dividends', type: 'line', data: dollars((e) => e.dividend) },
+    ];
+    const yAxis: EChartsOption['yAxis'] = [{ type: 'value', name: 'EPS ($)' }];
+
+    if (this.showGrowth) {
+      const pct = (pick: (e: HistoricalEarnings) => number | null | undefined) =>
+        earnings.map((e) => { const v = pick(e); return v == null ? null : round(v); });
+      yAxis.push({
+        type: 'value', name: 'Growth % / accel. pts', position: 'right',
+        nameTextStyle: { align: 'right' }, splitLine: { show: false }
+      });
+      series.push(
+        { name: 'YoY growth', type: 'line', yAxisIndex: 1, data: pct((e) => e.yoy_growth),
+          itemStyle: { color: GROWTH_COLORS.yoyGrowth }, tooltip: { valueFormatter: formatPercent } },
+        { name: '3-mo annualized growth', type: 'line', yAxisIndex: 1, data: pct((e) => e.ann3_growth),
+          lineStyle: { type: 'dashed' }, itemStyle: { color: GROWTH_COLORS.ann3Growth },
+          tooltip: { valueFormatter: formatPercent } },
+        { name: 'YoY acceleration', type: 'bar', yAxisIndex: 1, data: pct((e) => e.yoy_acceleration),
+          barMaxWidth: 14, itemStyle: { color: accelerationBarColor }, tooltip: { valueFormatter: formatPoints } },
+        { name: '3-mo acceleration', type: 'line', yAxisIndex: 1, data: pct((e) => e.ann3_acceleration),
+          lineStyle: { type: 'dotted', width: 1.5 }, symbol: 'none', itemStyle: { color: GROWTH_COLORS.ann3Acceleration },
+          tooltip: { valueFormatter: formatPoints } },
+      );
+    }
+
+    return {
+      title: { text: 'Earnings Trends' },
+      tooltip: { trigger: 'axis', confine: true },
+      legend: { top: 28, type: 'scroll', data: legendItems(series) },
+      grid: { left: '3%', right: '4%', top: 80, bottom: '3%', containLabel: true },
+      toolbox: { feature: { saveAsImage: {} } },
+      xAxis: { type: 'category', boundaryGap: this.showGrowth, data: earnings.map((e) => monthOf(e.event_time)) },
+      yAxis,
+      series,
     };
-    this.options.series =  [{
-        name: 'Trailing Earnings',
-        data: this.getTrailingEarnings(),
-        type: 'line'
-      },
-      {
-        name: 'Blended Earnings',
-        data: this.getBlendedEarnings(),
-        type: 'line'
-      },
-      {
-        name: 'Future Earnings',
-        data: this.getFutureEarnings(),
-        type: 'line'
-      },
-      {
-        name: 'Max Earnings',
-        data: this.getMaxEarnings(),
-        type: 'line'
-      },
-      {
-        name: 'Dividends',
-        data: this.getDividends(),
-        type: 'line'
-      }];
-    return this.options;
   }
+}
 
-
-  getTrailingEarnings(): string[] {
-    return this.historicalEarnings.map(s => s.calculated_earnings.toFixed(2));
-  }
-
-  getFutureEarnings(): string[] {
-    return this.historicalEarnings.map(s => s.future_earnings.toFixed(2));
-  }
-
-  getBlendedEarnings(): string[] {
-    return this.historicalEarnings.map(s => s.blended_earnings.toFixed(2));
-  }
-
-  getMaxEarnings(): string[] {
-    return this.historicalEarnings.map(s => s.max_earnings.toFixed(2));
-  }
-
-  getDates(): string[] {
-    return this.historicalEarnings.map( s=> s.event_time);
-  }
-
-  getDividends(): string[] {
-    return this.historicalEarnings.map( s=> s.dividend.toFixed(2));
-  }
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
 }

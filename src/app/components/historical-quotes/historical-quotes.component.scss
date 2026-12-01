@@ -14,6 +14,23 @@
     background-color: blue($color: #000000)
 }
 
+// Earnings acceleration: green when growth is speeding up, red when slowing.
+// Dark shades so they stay readable on the grey rows.
+.mat-mdc-cell.accelerating {
+    color: #1b5e20;
+    font-weight: 500;
+}
+
+.mat-mdc-cell.decelerating {
+    color: #b71c1c;
+    font-weight: 500;
+}
+
+// Keep a row's date and its "provisional" tag on one line.
+.mat-column-date {
+    white-space: nowrap;
+}
+
 .mat-mdc-tab-group {
     --mat-tab-header-inactive-label-text-color: rgba(0, 0, 0, 0.6);
     --mat-tab-header-inactive-hover-label-text-color: rgba(0, 0, 0, 0.6);
